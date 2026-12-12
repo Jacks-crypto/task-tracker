@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -12,8 +13,14 @@ def load_data() -> dict:
     """Return {"next_id": int, "tasks": [...]}"""
     if not DATA_FILE.exists():
         return {"next_id": 1, "tasks": []}
-    with DATA_FILE.open(encoding="utf-8") as f:
-        data = json.load(f)
+    try:
+        with DATA_FILE.open(encoding="utf-8") as f:
+            data = json.load(f)
+    except json.JSONDecodeError as e:
+        sys.exit(
+            f"Error: {DATA_FILE.name} is corrupted (line {e.lineno}, column {e.colno}).\n"
+            f"Fix it by hand, or rename it to start fresh. Your tasks were NOT changed."
+        )
     if isinstance(data, list):
         # Old format was just a list of tasks: upgrade it
         next_id = max((t["id"] for t in data), default=0) + 1
