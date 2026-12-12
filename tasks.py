@@ -8,36 +8,42 @@ DATA_FILE = Path(__file__).parent / "tasks.json"
 
 # ---------- storage: the only part that knows about the file ----------
 
-def load_tasks() -> list[dict]:
+def load_data() -> dict:
+    """Return {"next_id": int, "tasks": [...]}"""
     if not DATA_FILE.exists():
-        return []
+        return {"next_id": 1, "tasks": []}
     with DATA_FILE.open(encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    if isinstance(data, list):
+        # Old format was just a list of tasks: upgrade it
+        next_id = max((t["id"] for t in data), default=0) + 1
+        data = {"next_id": next_id, "tasks": data}
+    return data
 
 
-def save_tasks(tasks: list[dict]) -> None:
+def save_data(data: dict) -> None:
     with DATA_FILE.open("w", encoding="utf-8") as f:
-        json.dump(tasks, f, indent=2)
+        json.dump(data, f, indent=2)
 
 
 # ---------- commands ----------
 
 def add_task(title: str) -> None:
-    tasks = load_tasks()
-    new_id = max((t["id"] for t in tasks), default=0) + 1
-    task = {
+    data = load_data()
+    new_id = data["next_id"]
+    data["next_id"] += 1  # only ever goes up, so ids are never reused
+    data["tasks"].append({
         "id": new_id,
         "title": title,
         "done": False,
         "created_at": datetime.now().isoformat(timespec="seconds"),
-    }
-    tasks.append(task)
-    save_tasks(tasks)
+    })
+    save_data(data)
     print(f"Added task {new_id}: {title}")
 
 
 def list_tasks() -> None:
-    tasks = load_tasks()
+    tasks = load_data()["tasks"]
     if not tasks:
         print("No tasks yet. Add one with: python tasks.py add \"Something to do\"")
         return
@@ -54,24 +60,24 @@ def find_task(tasks: list[dict], task_id: int) -> dict | None:
 
 
 def mark_done(task_id: int) -> None:
-    tasks = load_tasks()
-    task = find_task(tasks, task_id)
+    data = load_data()
+    task = find_task(data["tasks"], task_id)
     if task is None:
         print(f"No task with id {task_id}. Run 'python tasks.py list' to see your tasks.")
         return
     task["done"] = True
-    save_tasks(tasks)
+    save_data(data)
     print(f"Marked task {task_id} as done")
 
 
 def delete_task(task_id: int) -> None:
-    tasks = load_tasks()
-    task = find_task(tasks, task_id)
+    data = load_data()
+    task = find_task(data["tasks"], task_id)
     if task is None:
         print(f"No task with id {task_id}. Run 'python tasks.py list' to see your tasks.")
         return
-    tasks.remove(task)
-    save_tasks(tasks)
+    data["tasks"].remove(task)
+    save_data(data)
     print(f"Deleted task {task_id}: {task['title']}")
 
 
